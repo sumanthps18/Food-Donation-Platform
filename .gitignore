@@ -1,0 +1,60 @@
+# Local configuration and credentials
+.env
+.env.*
+*.env
+*.env.*
+# Keep environment templates local too, as requested.
+.[eE][nN][vV]
+.[eE][nN][vV].*
+*.[eE][nN][vV]
+*.[eE][nN][vV].*
+*.pem
+*.key
+*.p12
+
+# Local documentation and project instructions; never publish to GitHub.
+docs/
+*.[mM][dD]
+*.[mM][dD][xX]
+*.[rR][sS][tT]
+[rR][eE][aA][dD][mM][eE]*
+[iI][nN][sS][tT][rR][uU][cC][tT][iI][oO][nN][sS]*
+*[iI][nN][sS][tT][rR][uU][cC][tT][iI][oO][nN]*.[tT][xX][tT]
+/backend/scripts/export_api.py
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+htmlcov/
+.ruff_cache/
+*.egg-info/
+
+# Node and frontend builds
+node_modules/
+dist/
+.vite/
+coverage/
+
+# Runtime data; never commit donated images or identity documents
+.local/
+uploads/
+*.db
+*.sqlite
+*.sqlite3
+*.log
+.playwright/
+test-results/
+
+# Editors and operating systems
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# Hosting state
+.vercel/
+.railway/

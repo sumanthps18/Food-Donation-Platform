@@ -78,11 +78,13 @@ class VercelBlobStorage:
 
     def __init__(self):
         from vercel.blob import sync as blob
+        from vercel.blob.errors import BlobNotFoundError
 
         settings = get_settings()
         if not settings.blob_read_write_token:
             raise RuntimeError("BLOB_READ_WRITE_TOKEN is required for Vercel Blob storage")
         self.blob = blob
+        self.not_found_error = BlobNotFoundError
 
     def put(self, key: str, data: bytes, content_type: str) -> None:
         self.blob.put_blob(
@@ -100,7 +102,7 @@ class VercelBlobStorage:
         try:
             self.blob.head_blob(key)
             return True
-        except Exception:
+        except self.not_found_error:
             return False
 
     def read(self, key: str) -> bytes:

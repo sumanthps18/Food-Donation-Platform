@@ -73,12 +73,48 @@ class S3Storage:
         )
 
 
-def get_storage() -> LocalStorage | S3Storage:
+class VercelBlobStorage:
+    """Private Vercel Blob storage accessed only through the authenticated API."""
+
+    def __init__(self):
+        from vercel.blob import sync as blob
+
+        settings = get_settings()
+        if not settings.blob_read_write_token:
+            raise RuntimeError("BLOB_READ_WRITE_TOKEN is required for Vercel Blob storage")
+        self.blob = blob
+
+    def put(self, key: str, data: bytes, content_type: str) -> None:
+        self.blob.put_blob(
+            key,
+            data,
+            access="private",
+            content_type=content_type,
+            cache_control_max_age=0,
+        )
+
+    def delete(self, key: str) -> None:
+        self.blob.delete_blob(key)
+
+    def exists(self, key: str) -> bool:
+        try:
+            self.blob.head_blob(key)
+            return True
+        except Exception:
+            return False
+
+    def read(self, key: str) -> bytes:
+        return self.blob.get_blob(key, access="private").body
+
+
+def get_storage() -> LocalStorage | S3Storage | VercelBlobStorage:
     settings = get_settings()
     if settings.storage_backend == "s3":
         return S3Storage()
+    if settings.storage_backend == "vercel_blob":
+        return VercelBlobStorage()
     if settings.app_env == "production":
-        raise RuntimeError("Production uploads require external S3-compatible storage")
+        raise RuntimeError("Production uploads require Vercel Blob or S3-compatible storage")
     return LocalStorage(settings.upload_dir)
 
 

@@ -21,7 +21,7 @@ class Settings(BaseSettings):
     access_token_minutes: int = Field(default=60, ge=5, le=1440)
     cors_origins: list[str] = ['http://localhost:5173', 'http://127.0.0.1:5173']
     allowed_hosts: list[str] = ['localhost', '127.0.0.1', 'testserver']
-    storage_backend: Literal['local', 's3'] = 'local'
+    storage_backend: Literal['local', 's3', 'vercel_blob'] = 'local'
     upload_dir: str = str(Path(tempfile.gettempdir()) / 'secondserve-uploads')
     max_upload_bytes: int = Field(default=5 * 1024 * 1024, ge=1024, le=25 * 1024 * 1024)
     s3_bucket: str = ''
@@ -29,6 +29,7 @@ class Settings(BaseSettings):
     s3_endpoint_url: str | None = None
     s3_access_key_id: str = ''
     s3_secret_access_key: str = ''
+    blob_read_write_token: str = ''
     expiry_interval_seconds: int = Field(default=60, ge=10, le=3600)
 
     @field_validator('database_url')
@@ -49,9 +50,13 @@ class Settings(BaseSettings):
                 raise ValueError('Production SECRET_KEY must have at least 32 random characters')
             if not self.database_url.startswith('postgresql'):
                 raise ValueError('Production requires PostgreSQL')
-            if self.storage_backend != 's3' or not self.s3_bucket:
-                raise ValueError('Production requires an S3-compatible bucket')
-            if self.s3_endpoint_url:
+            if self.storage_backend == 's3' and not self.s3_bucket:
+                raise ValueError('Production S3 storage requires S3_BUCKET')
+            if self.storage_backend == 'vercel_blob' and not self.blob_read_write_token:
+                raise ValueError('Production Vercel Blob storage requires BLOB_READ_WRITE_TOKEN')
+            if self.storage_backend == 'local':
+                raise ValueError('Production requires private Vercel Blob or S3-compatible storage')
+            if self.storage_backend == 's3' and self.s3_endpoint_url:
                 try:
                     endpoint = urlsplit(self.s3_endpoint_url)
                     endpoint.port  # Reject malformed or out-of-range ports.

@@ -51,6 +51,25 @@ def test_aws_default_credential_chain_remains_supported():
     assert settings.s3_access_key_id == settings.s3_secret_access_key == ''
 
 
+def test_valid_vercel_blob_production_configuration_requires_private_token():
+    settings = production_settings(
+        storage_backend='vercel_blob',
+        blob_read_write_token='fake-vercel-blob-token',
+    )
+    assert settings.storage_backend == 'vercel_blob'
+    assert settings.blob_read_write_token == 'fake-vercel-blob-token'
+
+
+def test_vercel_blob_production_configuration_requires_token():
+    with pytest.raises(ValidationError, match='BLOB_READ_WRITE_TOKEN'):
+        production_settings(storage_backend='vercel_blob')
+
+
+def test_production_rejects_local_file_storage():
+    with pytest.raises(ValidationError, match='private Vercel Blob or S3-compatible storage'):
+        production_settings(storage_backend='local')
+
+
 @pytest.mark.parametrize('environment', ['development', 'production'])
 @pytest.mark.parametrize('credentials', [
     {'s3_access_key_id': 'fake-access-key'},

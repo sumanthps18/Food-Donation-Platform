@@ -15,7 +15,7 @@ from app.database import get_db
 from app.dependencies import get_current_user
 from app.models import Complaint, Donation, DonationRequest, Upload, User
 from app.schemas.support import UploadAccessOut, UploadOut
-from app.services.storage import LocalStorage, get_storage, validate_upload
+from app.services.storage import LocalStorage, VercelBlobStorage, get_storage, validate_upload
 from app.services.workflow import audit, utcnow
 
 router = APIRouter(prefix="/uploads", tags=["Uploads"])
@@ -95,6 +95,10 @@ def file_access(upload_id: str, response: Response, user: User = Depends(get_cur
             if not storage.path(upload.storage_key).is_file():
                 raise HTTPException(404, "File not found")
             return {"download_url": None, "filename": upload.filename}
+        if isinstance(storage, VercelBlobStorage):
+            if not storage.exists(upload.storage_key):
+                raise HTTPException(404, "File not found")
+            return {"download_url": None, "filename": upload.filename}
         url = storage.download_url(upload.storage_key, upload.filename, upload.content_type, upload.purpose == "VERIFICATION")
         return {"download_url": url, "filename": upload.filename}
     except HTTPException:
@@ -115,6 +119,14 @@ def download_file(upload_id: str, user: User = Depends(get_current_user), db: Se
             if not path.is_file():
                 raise HTTPException(404, "File not found")
             return FileResponse(path, media_type=upload.content_type, filename=upload.filename, content_disposition_type="attachment" if attachment else "inline", headers=PRIVATE_FILE_HEADERS)
+        if isinstance(storage, VercelBlobStorage):
+            if not storage.exists(upload.storage_key):
+                raise HTTPException(404, "File not found")
+            return Response(
+                content=storage.read(upload.storage_key),
+                media_type=upload.content_type,
+                headers={**PRIVATE_FILE_HEADERS, "Content-Disposition": f'{"attachment" if attachment else "inline"}; filename="{upload.filename}"'},
+            )
         url = storage.download_url(upload.storage_key, upload.filename, upload.content_type, attachment)
         return RedirectResponse(url, status_code=307, headers=PRIVATE_FILE_HEADERS)
     except HTTPException:

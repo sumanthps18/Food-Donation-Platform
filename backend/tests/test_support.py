@@ -17,7 +17,7 @@ from app.database import Base, get_db
 from app.dependencies import get_current_user
 from app.models import Complaint, Donation, DonationRequest, DonorProfile, FoodCategory, NGOProfile, Notification, Pickup, Role, Upload, User, VolunteerProfile
 from app.routers import admin, support, uploads
-from app.services.storage import S3Storage
+from app.services.storage import S3Storage, VercelBlobStorage
 from app.services.workflow import utcnow
 
 
@@ -212,6 +212,36 @@ def test_s3_access_signs_only_after_authorization_and_preserves_download_respons
     response = client.get(endpoint)
     assert response.status_code == 503
     assert response.json() == {"detail": "File storage is temporarily unavailable"}
+
+
+def test_vercel_blob_access_stays_through_authenticated_api(community, monkeypatch):
+    client, db, users, state = community
+    state["user"] = users["ngo"]
+    result = client.post("/api/uploads", data={"purpose": "VERIFICATION"}, files={"file": ("private.png", image_bytes(), "image/png")})
+    assert result.status_code == 201, result.text
+    uploaded = result.json()
+
+    storage = object.__new__(VercelBlobStorage)
+    storage.exists = Mock(return_value=True)
+    storage.read = Mock(return_value=b"private blob bytes")
+    factory = Mock(return_value=storage)
+    monkeypatch.setattr(uploads, "get_storage", factory)
+
+    state["user"] = users["ngo"]
+    descriptor = client.get(f"{uploaded['url']}/access")
+    assert descriptor.status_code == 200
+    assert descriptor.json() == {"download_url": None, "filename": "private.png"}
+    downloaded = client.get(uploaded["url"])
+    assert downloaded.status_code == 200
+    assert downloaded.content == b"private blob bytes"
+    assert downloaded.headers["Content-Disposition"] == 'attachment; filename="private.png"'
+    storage.exists.assert_called()
+    storage.read.assert_called_once()
+
+    state["user"] = users["other"]
+    assert client.get(f"{uploaded['url']}/access").status_code == 404
+    assert client.get(uploaded["url"]).status_code == 404
+    assert storage.read.call_count == 1
 
 
 def test_reviews_require_completed_participation_and_are_unique(community):
